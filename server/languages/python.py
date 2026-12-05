@@ -14,6 +14,9 @@ class PythonLanguage(LanguageProvider):
     search_globs = ("*.py", "*.pyi")
     _declaration = re.compile(r"^\s*(?:async\s+)?(?:def|class)\s+([\w]+)\b")
 
+    def can_validate(self, path):
+        return True
+
     def declaration_pattern(self, symbol_pattern):
         return (r"^[[:space:]]*(async[[:space:]]+)?(def|class)[[:space:]]+"
                 rf"[[:alnum:]_]*({symbol_pattern})[[:alnum:]_]*")
@@ -22,7 +25,7 @@ class PythonLanguage(LanguageProvider):
         match = self._declaration.match(line)
         return match.group(1) if match else None
 
-    def qualify_definition(self, source, line):
+    def qualify_definition(self, source, line, path=None):
         def find(node, parents, bases):
             if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
                 if not node.lineno <= line <= node.end_lineno:
@@ -171,7 +174,7 @@ class PythonLanguage(LanguageProvider):
             return replacement
         return "".join(line for number, line in enumerate(lines, 1) if number not in remove)
 
-    def validate_edit(self, source, updated, *, test_task=False, baseline=None):
+    def validate_edit(self, source, updated, *, path=None, test_task=False, baseline=None):
         try:
             tree = ast.parse(updated)
         except SyntaxError as error:

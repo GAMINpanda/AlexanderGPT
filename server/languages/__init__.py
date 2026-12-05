@@ -1,10 +1,11 @@
 """Language provider registry for the terminal agent."""
 
 from .base import LanguageProvider
+from .cpp import CppLanguage
 from .python import PythonLanguage
 
 
-_PROVIDERS = (PythonLanguage(),)
+_PROVIDERS = (PythonLanguage(), CppLanguage())
 
 
 def providers():

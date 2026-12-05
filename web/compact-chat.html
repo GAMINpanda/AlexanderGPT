@@ -424,6 +424,15 @@
             ? `Prompt context ${input} / ${size} tokens`
             : `Context used ${used} / ${size} tokens · ${input} prompt + ${output} generated`;
           if (Number.isFinite(speed)) label.textContent += ` · ${speed.toFixed(1)} tokens/s`;
+          if (Number.isFinite(turn.metrics.prompt_eval_tokens_per_second)) {
+            label.textContent += ` · prompt ${turn.metrics.prompt_eval_tokens_per_second.toFixed(1)} tok/s`;
+          }
+          if (Number.isFinite(turn.metrics.prompt_eval_ms)) {
+            label.textContent += ` · prompt eval ${(turn.metrics.prompt_eval_ms / 1000).toFixed(2)}s`;
+          }
+          if (Number.isFinite(turn.metrics.generation_eval_ms)) {
+            label.textContent += ` · generation eval ${(turn.metrics.generation_eval_ms / 1000).toFixed(2)}s`;
+          }
           if (turn.recalled_excerpts) label.textContent += ` · ${turn.recalled_excerpts} memory excerpts recalled`;
           if (turn.metrics.reasoning_tokens) label.textContent += ` · ${turn.metrics.reasoning_tokens} thinking tokens`;
           if (turn.metrics.cached_tokens) label.textContent += ` · ${turn.metrics.cached_tokens} cached input tokens`;

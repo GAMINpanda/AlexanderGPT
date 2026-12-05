@@ -1,56 +1,104 @@
 # AlexanderGPT
 
-A local chat harness for Qwen3-4B and llama.cpp on Windows, macOS, and Linux. It adds token-budgeted context, SQLite recall and task state, approval-based file search, optional SearXNG research, and an on-demand reviewer pass.
+[![CI](https://github.com/GAMINpanda/AlexanderGPT/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/GAMINpanda/AlexanderGPT/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![llama.cpp b12734](https://img.shields.io/badge/llama.cpp-b12734-222222?logo=github&logoColor=white)](https://github.com/ggml-org/llama.cpp/releases/tag/b12734)
+[![MIT License](https://img.shields.io/github/license/GAMINpanda/AlexanderGPT)](LICENSE)
 
-Ask coding questions and give general tasks in the same chat. Enable **Web research (SearXNG)** when you want online sources. Use the built-in terminal agent or the optional Aider client for workspace edits and tests.
+AlexanderGPT is a local chat and coding assistant built around [llama.cpp](https://github.com/ggml-org/llama.cpp). It can answer general questions, search a selected codebase, propose and verify edits, remember conversation details, and optionally research the web.
 
-## Run the terminal agent
+> **Project status:** development version; no stable release has been tagged. The main model is Qwen3-4B Q4_K_M. Runtime binaries and model weights are downloaded separately and are not included in this repository.
 
-From the AlexanderGPT checkout, start a session in the current Git workspace or pass `--workspace` with another project's path.
+## What it does
+
+- Terminal agent with workspace search, diagnosis, practice exercises, edit previews, tests, and task history.
+- Optional loopback browser controls for the terminal session.
+- Local chat UI with SQLite-backed conversation recall, optional review, and optional SearXNG web research.
+- Python and C/C++ search and validation providers, with generic support for other file types.
+- Approval checks for existing-file changes and path/collision checks for file creation.
+
+The harness is still experimental. Its benchmark results and known limitations are in [EXPERIMENTS.md](docs/EXPERIMENTS.md); the broader design and research notes are in [RESEARCH.md](RESEARCH.md).
+
+## Versions and support
+
+| Component | Version or status |
+| --- | --- |
+| Python | 3.10 or later; standard library only for the core harness |
+| llama.cpp | b12734 is the currently documented and locally tested build |
+| Default model | Qwen3-4B, Q4_K_M quantization; download separately |
+| Optional coding model | Qwen2.5-Coder-3B Q4_K_M; not yet shown to outperform the default in paired agent tests |
+| License | MIT |
+| Runtime verification | Windows is tested locally. macOS and Linux launch profiles are provided, but native inference still needs hardware verification. |
+
+The Windows profile was verified with Vulkan on an RX 570 4 GB: 28 of 37 model layers offloaded to the GPU, an 8K runner context, and a 4K-first agent budget. Full GPU offload can exceed available VRAM.
+
+## Quick start: terminal agent
+
+From the repository root, run:
 
 ```powershell
 python -X utf8 -E -B server/terminal_agent.py --browser --test python -E -B tests/test_harness.py
 ```
 
-Use `python3` for both Python invocations on macOS and Linux. Omit `--browser` for a terminal-only session. Use `--connect` if the local llama.cpp runner is already running on port 8080. The agent defaults to a 4K context budget and starts one local model when it owns the runner.
+The agent starts a local llama.cpp server when one is not already running, prints a session name, and serves browser controls on a loopback address. Omit `--browser` for a terminal-only session. The `--test` option is optional; when provided, put it last.
 
-Type a general question or use `/search`, `/ask` and `/edit` to work with your repository. An edit shows a diff and an approval ID. Apply it with `/apply ID`, then run the configured command with `/test`. See the [agent workflow](docs/HARNESS.md#terminal-agent) for details.
+Useful commands:
 
-Try “Find the login handler in this codebase” to search the selected workspace directly. Use `/history` to inspect saved turns, or restart with the printed `--session` name and the same workspace to resume. The standalone chat keeps its own history.
+| Command | Purpose |
+| --- | --- |
+| `/search QUERY` | Find relevant workspace source without an answer-generation call |
+| `/ask QUESTION` | Ask about workspace contents |
+| `/diagnose ERROR` | Connect an error or failing test to workspace evidence |
+| `/edit REQUEST` | Propose a change; existing-file edits require `/apply ID` |
+| `/test` | Run the configured test command |
+| `/practice TOPIC` | Generate exercises without solutions |
+| `/submit CODE` | Review an exercise attempt without running it |
+| `/web` | Toggle optional web research for the terminal session |
+| `/history` | Inspect recent saved turns |
 
-## Run from a fresh checkout
+Start in another repository with `--workspace PATH`. Use `--context 8192` for an 8K agent budget. `--session NAME` resumes a named history in the same workspace. `--connect` reuses the model server already listening on port 8080; `--model PATH` only selects a model when the agent starts its own server.
 
-Install Python 3.10 or later with SQLite FTS5 and a compatible [llama.cpp build](https://github.com/ggml-org/llama.cpp/releases/tag/b12734). Download the [Qwen3-4B Q4_K_M GGUF](https://huggingface.co/Qwen/Qwen3-4B-GGUF/blob/main/Qwen3-4B-Q4_K_M.gguf) to `.local-ai/Qwen3-4B-Q4_K_M.gguf`. The same 2.5 GB model file works across platforms.
+To try the optional coding model, first download its GGUF and pass its path:
 
-- **Windows.** Extract the [b12734 x64 Vulkan build](https://github.com/ggml-org/llama.cpp/releases/download/b12734/llama-b12734-bin-win-vulkan-x64.zip) so `.local-ai/runner/` contains `llama-server.exe` and its DLLs. Run `.\.local-ai\start-chat.cmd` in PowerShell. Use `4k` for a smaller context allocation. The RX 570 preset uses Vulkan, 28 GPU layers, and an 8,192-token context.
-- **macOS.** Choose the [Apple Silicon or Intel build](https://github.com/ggml-org/llama.cpp/releases/tag/b12734). Apple Silicon uses automatic GPU offload with the Metal build. Intel defaults to CPU.
-- **Linux.** Choose a CPU build for your architecture or a GPU build that matches your driver. Linux starts in CPU mode by default. If no compatible release is available for your distribution or architecture, use the [upstream build instructions](https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md).
-
-On macOS and Linux, place the executable and its companion libraries in `.local-ai/runner/`, install `llama-server` on your PATH, or set `LOCAL_AI_LLAMA_SERVER` to its path. From the checkout, run:
-
-```sh
-sh ./.local-ai/start-chat.sh
+```powershell
+python -X utf8 -E -B server/terminal_agent.py --model .local-ai/qwen2.5-coder-3b-instruct-q4_k_m.gguf
 ```
 
-The POSIX launcher uses `python3` and a 4,096-token context by default. It accepts `4k` and `8k`. Set `LOCAL_AI_MODEL` if you keep the GGUF elsewhere. For a Linux GPU build, set `LOCAL_AI_GPU_LAYERS=auto` to let llama.cpp choose the offload. Use `llama-server --list-devices` to check available devices before optionally setting `LOCAL_AI_DEVICE`.
+`--selective-assistance` enables an experimental fast-answer route. It remains off by default because current tests have not shown a latency or token reduction.
 
-Open [the custom chat](http://127.0.0.1:8082) or [native llama.cpp chat](http://127.0.0.1:8080). Both use the same local runner. The [harness guide](docs/HARNESS.md) covers configuration, Aider, SearXNG, and verification. [CODEX.md](CODEX.md) is the compact continuation guide.
+## Fresh checkout setup
 
-## Verify your setup
+1. Install Python 3.10+ with SQLite FTS5 and a compatible `llama-server` build. The Windows GPU profile uses the [b12734 Vulkan release](https://github.com/ggml-org/llama.cpp/releases/download/b12734/llama-b12734-bin-win-vulkan-x64.zip); extract `llama-server.exe` and its companion DLLs into `.local-ai/runner/`.
+2. Download [Qwen3-4B Q4_K_M](https://huggingface.co/Qwen/Qwen3-4B-GGUF/blob/main/Qwen3-4B-Q4_K_M.gguf) into `.local-ai/Qwen3-4B-Q4_K_M.gguf`.
+3. Start the agent command above.
 
-Run `python3 -E -B tests/test_harness.py` on macOS or Linux, or `python -E -B .\tests\test_harness.py` on Windows. The regression suite covers platform profiles, workspace routing, history recall and edit approvals. Live Windows checks cover repository search, a follow-up answered from history, and a fix verified through the shared terminal and browser session. Native inference on macOS and Linux is pending hardware validation. See [RESEARCH.md](RESEARCH.md) for the design rationale, evidence and evaluation roadmap.
+On macOS and Linux, choose a llama.cpp build for the machine and put it in `.local-ai/runner/`, add `llama-server` to `PATH`, or set `LOCAL_AI_LLAMA_SERVER`. Start the standalone browser chat with `sh ./.local-ai/start-chat.sh`; on Windows use `.\.local-ai\start-chat.cmd`. The standalone chat and terminal agent keep separate histories.
 
-Run `python -X utf8 -E -B benchmarks/benchmark_edits.py` for the [4K edit regression benchmark](docs/HARNESS.md#edit-regression-benchmark). Its fixtures, logs and results are generated locally.
+See [HARNESS.md](docs/HARNESS.md) for runner settings, Aider, SearXNG, model configuration, and detailed workflows. Keep model files, runner binaries, chat databases, virtual environments, credentials, and personal workspaces local.
+
+## Test and benchmark
+
+Run the regression suite locally:
+
+```powershell
+python -X utf8 -E -B tests/test_harness.py
+```
+
+The GitHub Actions workflow runs the tests on Python 3.10 and 3.12 across Windows, macOS, and Linux. A separate job checks benchmark fixtures without downloading a model. Live inference benchmarks require the local model and runner and are not run in CI.
+
+## Branch and release workflow
+
+Work on `feature/...`, `fix/...`, or `docs/...` branches and open a pull request to `main`. CI must pass before merging. See [CONTRIBUTING.md](CONTRIBUTING.md) and the pull request template. Public regression tests and model-free benchmark fixtures ship with the source so results remain reproducible; generated reports, private workspaces, model weights, and live-run traces stay local.
+
+GitHub branch protection is configured in repository settings rather than in this source tree. Before relying on the policy, create a ruleset for `main` that requires a pull request and the `CI / required` status check, and blocks force pushes and branch deletion. Current development files are not yet a versioned release. Tag a release candidate such as `v0.1.0-rc.1` for a prerelease, or a stable version such as `v0.1.0` for production; CI validates either and publishes a source archive, marking release candidates as prereleases.
 
 ## Repository layout
 
-| Folder | Contents |
+| Path | Contents |
 | --- | --- |
-| [server/](server/) | Python chat server, context budgeting, SQLite memory, and file handling |
-| [web/](web/) | Browser UI, rendering, file selection, and bundled browser libraries |
-| [tests/](tests/) | Harness regression tests |
-| [benchmarks/](benchmarks/) | Benchmark script, baseline, and synthetic results |
-| [docs/](docs/) | Setup and configuration details |
-| [`.local-ai/`](.local-ai/) | Launchers, optional SearXNG template, and ignored local runtime files |
-
-The repository shares harness source, browser dependencies with their licenses, example search configuration and synthetic benchmarks. Install the runner and weights separately and keep local chat databases, environments, credentials and file samples outside the published tree.
+| [`server/`](server/) | Chat server, terminal agent, context and memory, workspace tools, language providers |
+| [`web/`](web/) | Browser UI, rendering, and file-selection assets |
+| [`tests/`](tests/) | Regression tests |
+| [`benchmarks/`](benchmarks/) | Synthetic, model-backed, and external-harness benchmarks |
+| [`docs/`](docs/) | Setup, evaluation, experiments, and research sources |
+| [`.local-ai/`](.local-ai/) | Launch scripts and optional local runtime configuration |

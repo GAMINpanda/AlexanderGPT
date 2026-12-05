@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feature/**"
+      - "fix/**"
+      - "docs/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.10", "3.12"]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run regression suite
+        run: python -X utf8 -E -B tests/test_harness.py
+
+  fixtures:
+    name: benchmark fixtures (Ubuntu, Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Check edit fixtures
+        run: python -X utf8 -E -B benchmarks/benchmark_edits.py --check-fixtures
+      - name: Check retrieval fixtures
+        run: python -X utf8 -E -B benchmarks/benchmark_retrieval.py --check-fixtures
+      - name: Check memory fixtures
+        run: python -X utf8 -E -B benchmarks/benchmark_memory_checkpoint.py --check-fixtures
+      - name: Check quality fixtures
+        run: python -X utf8 -E -B benchmarks/benchmark_quality_baseline.py --check-fixtures
+      - name: Check routing fixtures
+        run: |
+          python -X utf8 -E -B benchmarks/benchmark_intent.py --check-fixtures
+          python -X utf8 -E -B benchmarks/benchmark_routing_format.py --check-fixtures
+      - name: Check task-profile and inference fixtures
+        run: |
+          python -X utf8 -E -B benchmarks/benchmark_task_spec.py --check-fixtures
+          python -X utf8 -E -B benchmarks/benchmark_inference.py --check-fixtures
+
+  required:
+    name: required
+    if: ${{ always() }}
+    needs: [tests, fixtures]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all CI jobs to pass
+        env:
+          TESTS_RESULT: ${{ needs.tests.result }}
+          FIXTURES_RESULT: ${{ needs.fixtures.result }}
+        run: |
+          test "$TESTS_RESULT" = success
+          test "$FIXTURES_RESULT" = success
