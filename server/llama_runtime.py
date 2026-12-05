@@ -21,12 +21,12 @@ def runner_location(runtime_dir):
     )
 
 
-def runner_arguments(runtime_dir, *, alias, port, context, thinking, cache_ram=None, cache_prompt=True):
+def runner_arguments(runtime_dir, *, alias, port, context, thinking, cache_ram=None, cache_prompt=True, model=None):
     windows = sys.platform == "win32"
     apple_silicon = sys.platform == "darwin" and platform.machine().casefold() == "arm64"
-    model = Path(os.environ.get("LOCAL_AI_MODEL", runtime_dir / "Qwen3-4B-Q4_K_M.gguf")).expanduser()
+    model = Path(model or os.environ.get("LOCAL_AI_MODEL", runtime_dir / "Qwen3-4B-Q4_K_M.gguf")).expanduser()
     if not model.is_file():
-        raise ValueError(f"Model file missing: {model}. Place the GGUF there or set LOCAL_AI_MODEL.")
+        raise ValueError(f"Model file missing: {model}. Place the GGUF there, pass --model, or set LOCAL_AI_MODEL.")
 
     layers = os.environ.get("LOCAL_AI_GPU_LAYERS", "28" if windows else "auto" if apple_silicon else "0")
     device = os.environ.get("LOCAL_AI_DEVICE", "Vulkan0" if windows and layers != "0" else "")

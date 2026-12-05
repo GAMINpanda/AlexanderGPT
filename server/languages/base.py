@@ -22,7 +22,7 @@ class LanguageProvider:
     def declaration_name(self, line):
         return None
 
-    def qualify_definition(self, source, line):
+    def qualify_definition(self, source, line, path=None):
         return None
 
     def align_edit(self, source, replacement, first, last, shown_start, shown_end, adding_test):
@@ -40,5 +40,9 @@ class LanguageProvider:
     def symbol_excerpt(self, path, source, symbols):
         return None
 
-    def validate_edit(self, source, updated, *, test_task=False, baseline=None):
+    def validate_edit(self, source, updated, *, path=None, test_task=False, baseline=None):
         return None
+
+    def can_validate(self, path):
+        """Whether this provider can validate syntax for the requested path."""
+        return False

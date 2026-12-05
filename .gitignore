@@ -4,6 +4,7 @@
 !/.gitignore
 !/AGENTS.md
 !/CODEX.md
+!/CONTRIBUTING.md
 !/README.md
 !/RESEARCH.md
 !/.local-ai/
@@ -12,6 +13,14 @@
 !/tests/
 !/benchmarks/
 !/docs/
+!/.github/
+
+/.github/*
+!/.github/PULL_REQUEST_TEMPLATE.md
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/ci.yml
+!/.github/workflows/release.yml
 
 /server/*
 !/server/compact_chat.py
@@ -24,6 +33,7 @@
 /server/languages/*
 !/server/languages/__init__.py
 !/server/languages/base.py
+!/server/languages/cpp.py
 !/server/languages/python.py
 
 /web/*
@@ -43,9 +53,23 @@
 !/benchmarks/benchmark_edits.py
 !/benchmarks/benchmark_large_repo.py
 !/benchmarks/benchmark_long_tasks.py
+!/benchmarks/benchmark_retrieval.py
+!/benchmarks/benchmark_intent.py
+!/benchmarks/benchmark_task_spec.py
+!/benchmarks/benchmark_inference.py
+!/benchmarks/benchmark_memory_checkpoint.py
+!/benchmarks/benchmark_quality_baseline.py
+!/benchmarks/benchmark_aider_baseline.py
+!/benchmarks/benchmark_miniswe_baseline.py
+!/benchmarks/benchmark_routing_format.py
+!/benchmarks/benchmark_memory_checkpoint.py
 
 /docs/*
 !/docs/HARNESS.md
+!/docs/RESEARCH_SOURCES.md
+!/docs/FEATURE_EVALUATION.md
+!/docs/INFERENCE_OPTIMIZATION_AUDIT.md
+!/docs/EXPERIMENTS.md
 
 /.local-ai/*
 !/.local-ai/start-aider.cmd

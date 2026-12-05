@@ -45,6 +45,14 @@ class Diagnostics:
     events: dict = field(default_factory=dict)
     token_counts: dict = field(default_factory=dict)
     reservations: int = 0
+    prompt_eval_ms: float = 0
+    prompt_eval_tokens: int = 0
+    generated_eval_ms: float = 0
+    generated_eval_tokens: int = 0
+    cached_input_tokens: int = 0
+    measured_cache_input_tokens: int = 0
+    generated_samples: int = 0
+    observed_generated_tokens: int = 0
 
     def event(self, key, amount=1):
         self.events[key] = self.events.get(key, 0) + amount
@@ -59,17 +67,49 @@ class Diagnostics:
         self.calls += 1
         self.reservations += limit
 
-    def finish(self, limit, prompt, generated):
+    def finish(self, limit, prompt, generated, timings=None):
         self.input_tokens += prompt
         self.output_tokens += generated if generated is not None else limit
         if generated is not None:
             self.reservations += generated - limit
+            self.generated_samples += 1
+            self.observed_generated_tokens += generated
+        timings = timings or {}
+        prompt_ms = timings.get("prompt_ms")
+        generated_ms = timings.get("predicted_ms")
+        cache_n = timings.get("cache_n")
+        if isinstance(cache_n, (int, float)) and cache_n >= 0:
+            self.cached_input_tokens += int(cache_n)
+            self.measured_cache_input_tokens += prompt
+        if isinstance(prompt_ms, (int, float)) and prompt_ms > 0:
+            prompt_n = timings.get("prompt_n")
+            self.prompt_eval_tokens += (int(prompt_n) if isinstance(prompt_n, (int, float))
+                                        else max(0, prompt - int(cache_n or 0)))
+            self.prompt_eval_ms += float(prompt_ms)
+        if isinstance(generated_ms, (int, float)) and generated_ms > 0:
+            predicted_n = timings.get("predicted_n")
+            self.generated_eval_tokens += (int(predicted_n) if isinstance(predicted_n, (int, float))
+                                           else int(generated or 0))
+            self.generated_eval_ms += float(generated_ms)
 
     def report(self, operation):
+        prompt_rate = (round(self.prompt_eval_tokens * 1000 / self.prompt_eval_ms, 1)
+                       if self.prompt_eval_ms else None)
+        generation_rate = (round(self.generated_eval_tokens * 1000 / self.generated_eval_ms, 1)
+                           if self.generated_eval_ms else None)
         result = {
             "inference_calls": self.calls, "total_input_tokens": self.input_tokens,
             "total_generated_tokens": self.output_tokens,
             "latency_ms": round((monotonic() - self.started) * 1000),
+            "prompt_eval_ms": round(self.prompt_eval_ms, 1),
+            "prompt_eval_tokens_per_second": prompt_rate,
+            "generation_eval_ms": round(self.generated_eval_ms, 1),
+            "generation_tokens_per_second": generation_rate,
+            "cached_input_tokens": self.cached_input_tokens,
+            "cache_reuse_percent": (round(100 * self.cached_input_tokens / self.measured_cache_input_tokens, 1)
+                                    if self.measured_cache_input_tokens else None),
+            "mean_generated_tokens_per_call": (round(self.observed_generated_tokens / self.generated_samples, 1)
+                                                if self.generated_samples else None),
             **self.events,
         }
         if LOG:
